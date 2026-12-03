@@ -37,6 +37,14 @@ LOCAL_SHARED_LIBRARIES += libdl
 
 include $(SAVE_MAKEFILES)
 
+# SD8887: delegate module and shared-radio power management
+# to the Marvell wireless daemon.
+ifeq ($(MRVL_WIRELESS_DAEMON_API),true)
+LOCAL_CFLAGS += -DDEGAS_MARVELL_WIFI_INTEGRATION
+LOCAL_C_INCLUDES += hardware/marvell/libMarvellWireless
+LOCAL_SHARED_LIBRARIES += libMarvellWireless
+endif
+
 LOCAL_MODULE:= libhardware_legacy
 
 include $(BUILD_SHARED_LIBRARY)

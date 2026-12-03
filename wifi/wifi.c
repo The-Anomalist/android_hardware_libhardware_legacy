@@ -41,6 +41,9 @@
 
 #include "hardware_legacy/wifi.h"
 #include "wifi_fst.h"
+#ifdef DEGAS_MARVELL_WIFI_INTEGRATION
+#include "marvell_wireless.h"
+#endif
 #ifdef LIBWPA_CLIENT_EXISTS
 #include "libwpa_client/wpa_ctrl.h"
 #endif
@@ -388,6 +391,24 @@ int is_wifi_driver_ready() {
 
 int wifi_load_driver()
 {
+#ifdef DEGAS_MARVELL_WIFI_INTEGRATION
+    int ret;
+
+    if (is_wifi_driver_loaded())
+        return wifi_fst_load_driver();
+
+    property_set(DRIVER_PROP_NAME, "loading");
+
+    ret = wifi_enable();
+    if (ret != 0) {
+        ALOGE("Marvell WIFI_ENABLE failed: %d", ret);
+        property_set(DRIVER_PROP_NAME, "failed");
+        return -1;
+    }
+
+    property_set(DRIVER_PROP_NAME, "ok");
+    return wifi_fst_load_driver();
+#else
     char driver_status[PROPERTY_VALUE_MAX];
     int count = 100; /* wait at most 20 seconds for completion */
 #ifdef WIFI_DRIVER_MODULE_PATH
@@ -464,10 +485,27 @@ int wifi_load_driver()
     property_set(DRIVER_PROP_NAME, "timeout");
     wifi_unload_driver();
     return -1;
+#endif /* DEGAS_MARVELL_WIFI_INTEGRATION */
 }
 
 int wifi_unload_driver()
 {
+#ifdef DEGAS_MARVELL_WIFI_INTEGRATION
+    int ret;
+
+    usleep(200000);
+    wifi_fst_unload_driver();
+
+    ret = wifi_disable();
+    if (ret != 0) {
+        ALOGE("Marvell WIFI_DISABLE failed: %d", ret);
+        property_set(DRIVER_PROP_NAME, "failed");
+        return -1;
+    }
+
+    property_set(DRIVER_PROP_NAME, "unloaded");
+    return 0;
+#else
     usleep(200000); /* allow to finish interface down */
 
     wifi_fst_unload_driver();
@@ -500,6 +538,7 @@ int wifi_unload_driver()
     property_set(DRIVER_PROP_NAME, "unloaded");
     return 0;
 #endif
+#endif /* DEGAS_MARVELL_WIFI_INTEGRATION */
 }
 
 int ensure_entropy_file_exists()
